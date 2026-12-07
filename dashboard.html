@@ -132,19 +132,19 @@ html { overflow-x: clip; }
     <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between hdr-inner">
      <div class="flex items-center gap-3 cursor-pointer hdr-brand" @click="goToCatalog()">
   <!-- Logo Gambar Baru -->
-  <img src="https://cdn.phototourl.com/member/2026-10-24-08317015-b1ce-440f-8038-f9ca50465f76.png" 
-       alt="Logo Katalog WebBook" 
+  <img :src="siteConfig.logoUrl"
+       :alt="siteConfig.siteName"
        class="w-9 h-9 rounded-xl object-cover shadow-md shadow-indigo-600/25 ring-1 ring-white/40" />
   
   <div>
-    <h1 class="font-bold text-sm text-stone-900 dark:text-white tracking-tight">Pustaka WebBook</h1>
-    <p class="text-[10px] text-stone-500 dark:text-slate-400 font-medium">Portal Buku Interaktif & Digital</p>
+    <h1 class="font-bold text-sm text-stone-900 dark:text-white tracking-tight" x-text="siteConfig.siteName"></h1>
+    <p class="text-[10px] text-stone-500 dark:text-slate-400 font-medium" x-text="siteConfig.siteTagline"></p>
   </div>
 </div>
 
       <div class="flex items-center gap-2 hdr-actions">
                 <!-- Tombol Donasi -->
-        <button @click="openDonateModal()" type="button"
+        <button x-show="siteConfig.donateEnabled" @click="openDonateModal()" type="button"
                 class="px-2.5 sm:px-3 py-1.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
           <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
           <span class="hidden sm:inline">Donasi</span>
@@ -204,6 +204,7 @@ html { overflow-x: clip; }
                       x-text="authorStatus === 'pending' ? '⏳ Lihat Status Pengajuan Penulis' : '✍️ Jadi Penulis'"></button>
               <button type="button" class="pw-menu-item" x-show="isAdmin" style="display:none" @click="menu = false; openGrantModal()">🔑 Beri Akses Buku</button>
               <button type="button" class="pw-menu-item" x-show="isAdmin" style="display:none" @click="menu = false; openUsersModal()">👥 Data Pengguna</button>
+              <button type="button" class="pw-menu-item" x-show="isAdmin" style="display:none" @click="menu = false; openSiteConfig()">⚙️ Konfigurasi Situs</button>
               <button type="button" class="pw-menu-item" @click="menu = false; goToCatalog(); scopeFilter = 'reading'; window.scrollTo({ top: 0, behavior: 'smooth' })">📖 Riwayat Bacaan</button>
               <button type="button" class="pw-menu-item" @click="menu = false; goToCatalog(); scopeFilter = 'purchased'; window.scrollTo({ top: 0, behavior: 'smooth' })">📚 Buku yang Saya Beli</button>
               <button type="button" class="pw-menu-item" style="color:#e11d48" @click="menu = false; handleLogout()">🚪 Keluar</button>
@@ -235,6 +236,12 @@ html { overflow-x: clip; }
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
             <span class="hidden sm:inline">Kembali ke Rak</span>
             <span class="sm:hidden">Kembali</span>
+          </button>
+        </template>
+        <template x-if="currentView === 'config' && !activeBook">
+          <button @click="goToCatalog()" class="px-3 sm:px-3.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium transition flex items-center gap-1.5 border border-slate-300 shadow-sm flex-shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+            <span>Kembali ke Rak</span>
           </button>
         </template>
 
@@ -584,11 +591,124 @@ html { overflow-x: clip; }
       </div>
     </div>
         <div class="mt-10 text-center">
-      <button @click="openDonateModal()" type="button"
+      <button x-show="siteConfig.donateEnabled" @click="openDonateModal()" type="button"
               class="px-5 py-2.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 rounded-xl text-xs font-semibold transition">
         ❤️ Dukung Pustaka WebBook dengan Donasi
       </button>
     </div>
+  </main>
+
+  <!-- ========================================== -->
+  <!-- 2B. KONFIGURASI SITUS KHUSUS ADMIN        -->
+  <!-- ========================================== -->
+  <main class="max-w-4xl mx-auto px-4 py-8" x-show="currentView === 'config' && !activeBook && isAdmin" x-cloak x-transition.opacity>
+    <div class="mb-6">
+      <p class="text-xs text-indigo-600 dark:text-indigo-400 font-semibold">Pengaturan Template</p>
+      <h2 class="text-2xl font-bold text-slate-900 dark:text-white tracking-tight mt-1">Konfigurasi Situs</h2>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Atur identitas, kontak, tampilan, dan donasi website tanpa mengubah kode.</p>
+    </div>
+
+    <form @submit.prevent="saveSiteConfig" class="space-y-5">
+      <section class="bg-white/90 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <h3 class="font-bold text-sm text-slate-900 dark:text-white">Identitas Website</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Nama Website</label>
+            <input type="text" x-model="siteConfig.siteName" required class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm bg-white dark:bg-slate-950" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Tagline</label>
+            <input type="text" x-model="siteConfig.siteTagline" class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm bg-white dark:bg-slate-950" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">URL Logo</label>
+            <input type="url" x-model="siteConfig.logoUrl" placeholder="https://..." class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm bg-white dark:bg-slate-950" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">URL Favicon</label>
+            <input type="url" x-model="siteConfig.faviconUrl" placeholder="https://..." class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm bg-white dark:bg-slate-950" />
+          </div>
+        </div>
+        <div class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/40">
+          <img :src="siteConfig.logoUrl" :alt="siteConfig.siteName" class="w-14 h-14 rounded-xl object-cover border border-slate-200 dark:border-slate-700" />
+          <div>
+            <p class="text-sm font-bold" x-text="siteConfig.siteName"></p>
+            <p class="text-xs text-slate-500" x-text="siteConfig.siteTagline"></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="bg-white/90 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <h3 class="font-bold text-sm text-slate-900 dark:text-white">Kontak & Identitas Admin</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Nomor WhatsApp Admin</label>
+            <input type="tel" x-model="siteConfig.adminWhatsapp" required placeholder="6285794506290" class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm bg-white dark:bg-slate-950" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Email Admin</label>
+            <input type="email" x-model="siteConfig.adminEmail" required class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm bg-white dark:bg-slate-950" />
+          </div>
+        </div>
+      </section>
+
+      <section class="bg-white/90 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <h3 class="font-bold text-sm text-slate-900 dark:text-white">Warna & Tampilan</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Warna Utama</label>
+            <input type="color" x-model="siteConfig.primaryColor" class="w-full h-11 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-1" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Warna Sekunder</label>
+            <input type="color" x-model="siteConfig.secondaryColor" class="w-full h-11 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-1" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Warna Aksen</label>
+            <input type="color" x-model="siteConfig.accentColor" class="w-full h-11 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-1" />
+          </div>
+        </div>
+      </section>
+
+      <section class="bg-white/90 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-sm text-slate-900 dark:text-white">Donasi</h3>
+          <label class="inline-flex items-center gap-2 text-xs">
+            <input type="checkbox" x-model="siteConfig.donateEnabled" class="rounded text-indigo-600" />
+            Aktifkan donasi
+          </label>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Nama Penyedia / Bank / E-Wallet</label>
+            <input type="text" x-model="siteConfig.donateProvider" class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm bg-white dark:bg-slate-950" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Nama Penerima</label>
+            <input type="text" x-model="siteConfig.donateName" class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm bg-white dark:bg-slate-950" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Nomor Rekening / E-Wallet</label>
+            <input type="text" x-model="siteConfig.donateNumber" class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm bg-white dark:bg-slate-950" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">URL Gambar QRIS (Opsional)</label>
+            <input type="url" x-model="siteConfig.donateQrisUrl" placeholder="https://..." class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm bg-white dark:bg-slate-950" />
+          </div>
+        </div>
+      </section>
+
+      <section class="bg-white/90 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5">
+        <label class="block text-xs font-semibold mb-1.5">Teks Footer</label>
+        <input type="text" x-model="siteConfig.footerText" class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm bg-white dark:bg-slate-950" />
+      </section>
+
+      <div class="flex justify-end">
+        <button type="submit" :disabled="isSavingSiteConfig" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-semibold shadow-sm">
+          <span x-text="isSavingSiteConfig ? 'Menyimpan...' : 'Simpan Konfigurasi'"></span>
+        </button>
+      </div>
+    </form>
   </main>
 
   <!-- ========================================== -->
@@ -2417,7 +2537,7 @@ html { overflow-x: clip; }
   <!-- Kartu Rekening DANA -->
   <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
     <div>
-      <h3 class="text-base font-bold text-slate-900 dark:text-white">Dukung Pustaka WebBook</h3>
+      <h3 class="text-base font-bold text-slate-900 dark:text-white" x-text="`Dukung ${siteConfig.siteName}`"></h3>
       <p class="text-[11px] text-slate-500 dark:text-slate-400">Donasi Anda membantu pengembangan dan perawatan portal ini.</p>
     </div>
     <button @click="closeDonateModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg" aria-label="Tutup">
@@ -2427,6 +2547,9 @@ html { overflow-x: clip; }
 
   <!-- Kartu Rekening DANA dengan Tema Terang & Teks Gelap -->
   <div class="mt-4 p-4 rounded-xl bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-800 dark:to-slate-900 border border-slate-200 dark:border-slate-700 shadow-sm">
+    <template x-if="siteConfig.donateQrisUrl">
+      <img :src="siteConfig.donateQrisUrl" alt="QRIS" class="w-40 h-40 object-contain mx-auto mb-3 rounded-lg bg-white" />
+    </template>
     <div class="flex items-center justify-between">
       <span class="text-[11px] font-bold tracking-widest uppercase text-sky-600 dark:text-sky-400" x-text="donateAccount.provider"></span>
       <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold">E-Wallet</span>
@@ -2460,7 +2583,7 @@ html { overflow-x: clip; }
 
       <!-- Info Konfirmasi -->
       <div class="mt-4 p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 rounded-xl text-xs text-emerald-800 dark:text-emerald-300 leading-relaxed">
-        Setelah transfer via DANA, tekan tombol di bawah untuk mengirim konfirmasi dan bukti transfer lewat WhatsApp.
+        <span x-text="`Setelah transfer via ${donateAccount.provider}, tekan tombol di bawah untuk mengirim konfirmasi dan bukti transfer lewat WhatsApp.`"></span>
       </div>
 
       <!-- Tombol Aksi -->
@@ -2520,7 +2643,7 @@ html { overflow-x: clip; }
       <li>
         <a :href="`mailto:${adminEmail}`" class="hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline break-all" x-text="adminEmail"></a>
       </li>
-      <li><button type="button" @click="openDonateModal()" class="hover:text-rose-600 dark:hover:text-rose-400 hover:underline">Dukung dengan Donasi</button></li>
+      <li><button x-show="siteConfig.donateEnabled" type="button" @click="openDonateModal()" class="hover:text-rose-600 dark:hover:text-rose-400 hover:underline">Dukung dengan Donasi</button></li>
     </ul>
   </div>
 </div>
@@ -2536,7 +2659,7 @@ html { overflow-x: clip; }
       </div>
 
       <div class="mt-8 pt-5 border-t border-stone-200/70 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-stone-500 dark:text-slate-500">
-        <span x-text="`© ${new Date().getFullYear()} Pustaka WebBook. Seluruh hak cipta buku tetap milik penulis atau pemegang hak masing-masing.`"></span>
+        <span x-text="`© ${new Date().getFullYear()} ${siteConfig.siteName}. ${siteConfig.footerText}`"></span>
         <span>Laporan pelanggaran hak cipta: gunakan tombol "Laporkan buku" pada halaman buku.</span>
       </div>
     </div>

@@ -7,7 +7,25 @@ const ADMIN_EMAIL = 'yanaroyana462@gmail.com';
 
 function portalEngine() {
   return {
-    currentView: 'catalog', // 'catalog' | 'upload'
+    currentView: 'catalog', // 'catalog' | 'upload' | 'config'
+    isSavingSiteConfig: false,
+    siteConfig: {
+      siteName: 'Pustaka WebBook',
+      siteTagline: 'Portal Buku Interaktif & Digital',
+      adminWhatsapp: ADMIN_WHATSAPP_NUMBER,
+      adminEmail: ADMIN_EMAIL,
+      logoUrl: 'https://cdn.phototourl.com/member/2026-10-24-08317015-b1ce-440f-8038-f9ca50465f76.png',
+      faviconUrl: '',
+      primaryColor: '#4f46e5',
+      secondaryColor: '#7c3aed',
+      accentColor: '#f59e0b',
+      donateEnabled: true,
+      donateProvider: 'DANA',
+      donateName: 'Yana Royana',
+      donateNumber: '085794506290',
+      donateQrisUrl: '',
+      footerText: 'Portal Buku Interaktif & Digital'
+    },
     isGrantModalOpen: false,
     authorStatus: null, // null = memuat | 'none' | 'pending' | 'approved' | 'rejected'
     authorNote: '',
@@ -211,6 +229,8 @@ usersRoleFilter: 'Semua',
    categories: ['Semua', 'Teknologi & AI', 'Komputer', 'Edukasi & Parenting', 'Bisnis & SOP', 'Agama & Pemikiran', 'Pengembangan Diri & Komunikasi', 'Fiksi & Sastra', 'Kesehatan & Gaya Hidup', 'Sejarah', 'Politik', 'Ekonomi'],
 
     init() {
+      this.loadSiteConfig();
+      this.applySiteConfig();
       ['searchQuery', 'selectedCategory', 'selectedContentType', 'selectedAccess', 'selectedAuthor', 'scopeFilter', 'sortBy']
         .forEach(key => this.$watch(key, () => { this.currentPage = 1; }));
       // Setelah login, lanjutkan pembelian yang tertunda
@@ -244,6 +264,7 @@ usersRoleFilter: 'Semua',
       // Inisialisasi Supabase
       if (window.supabase && SUPABASE_URL !== 'https://YOUR_PROJECT_ID.supabase.co') {
         this.supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        this.fetchSiteConfig();
         
         // Cek Sesi Pengguna Aktif
         this.supabaseClient.auth.getSession().then(({ data: { session } }) => {
@@ -277,6 +298,132 @@ usersRoleFilter: 'Semua',
 
         this.fetchBooks();
       }
+    },
+
+    loadSiteConfig() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('siteConfig') || 'null');
+        if (saved && typeof saved === 'object') {
+          this.siteConfig = { ...this.siteConfig, ...saved };
+        }
+      } catch (error) {
+        console.warn('Konfigurasi situs lokal tidak valid:', error);
+      }
+      this.adminWaNumber = this.siteConfig.adminWhatsapp;
+      this.adminEmail = this.siteConfig.adminEmail;
+      this.donateAccount = {
+        provider: this.siteConfig.donateProvider,
+        name: this.siteConfig.donateName,
+        number: this.siteConfig.donateNumber
+      };
+    },
+
+    applySiteConfig() {
+      document.documentElement.style.setProperty('--site-primary', this.siteConfig.primaryColor);
+      document.documentElement.style.setProperty('--site-secondary', this.siteConfig.secondaryColor);
+      document.documentElement.style.setProperty('--site-accent', this.siteConfig.accentColor);
+      document.title = this.siteConfig.siteName;
+      if (this.siteConfig.faviconUrl) {
+        let icon = document.querySelector('link[rel="icon"]');
+        if (!icon) {
+          icon = document.createElement('link');
+          icon.rel = 'icon';
+          document.head.appendChild(icon);
+        }
+        icon.href = this.siteConfig.faviconUrl;
+      }
+      this.adminWaNumber = this.siteConfig.adminWhatsapp;
+      this.adminEmail = this.siteConfig.adminEmail;
+      this.donateAccount = {
+        provider: this.siteConfig.donateProvider,
+        name: this.siteConfig.donateName,
+        number: this.siteConfig.donateNumber
+      };
+    },
+
+    async fetchSiteConfig() {
+      if (!this.supabaseClient) return;
+      try {
+        const { data, error } = await this.supabaseClient
+          .from('site_config')
+          .select('*')
+          .eq('id', 'main')
+          .maybeSingle();
+        if (error) throw error;
+        if (data) {
+          const mapping = {
+            siteName: data.site_name,
+            siteTagline: data.site_tagline,
+            adminWhatsapp: data.admin_whatsapp,
+            adminEmail: data.admin_email,
+            logoUrl: data.logo_url,
+            faviconUrl: data.favicon_url,
+            primaryColor: data.primary_color,
+            secondaryColor: data.secondary_color,
+            accentColor: data.accent_color,
+            donateEnabled: data.donate_enabled,
+            donateProvider: data.donate_provider,
+            donateName: data.donate_name,
+            donateNumber: data.donate_number,
+            donateQrisUrl: data.donate_qris_url,
+            footerText: data.footer_text
+          };
+          Object.keys(mapping).forEach(key => {
+            if (mapping[key] !== null && mapping[key] !== undefined) this.siteConfig[key] = mapping[key];
+          });
+          localStorage.setItem('siteConfig', JSON.stringify(this.siteConfig));
+          this.applySiteConfig();
+        }
+      } catch (error) {
+        console.warn('Konfigurasi situs Supabase belum tersedia:', error.message);
+      }
+    },
+
+    async saveSiteConfig() {
+      if (!this.isAdmin) return;
+      this.isSavingSiteConfig = true;
+      this.siteConfig.adminWhatsapp = String(this.siteConfig.adminWhatsapp).replace(/\D/g, '');
+      try {
+        localStorage.setItem('siteConfig', JSON.stringify(this.siteConfig));
+        this.applySiteConfig();
+        if (this.supabaseClient) {
+          const payload = {
+            id: 'main',
+            site_name: this.siteConfig.siteName,
+            site_tagline: this.siteConfig.siteTagline,
+            admin_whatsapp: this.siteConfig.adminWhatsapp,
+            admin_email: this.siteConfig.adminEmail,
+            logo_url: this.siteConfig.logoUrl,
+            favicon_url: this.siteConfig.faviconUrl,
+            primary_color: this.siteConfig.primaryColor,
+            secondary_color: this.siteConfig.secondaryColor,
+            accent_color: this.siteConfig.accentColor,
+            donate_enabled: this.siteConfig.donateEnabled,
+            donate_provider: this.siteConfig.donateProvider,
+            donate_name: this.siteConfig.donateName,
+            donate_number: this.siteConfig.donateNumber,
+            donate_qris_url: this.siteConfig.donateQrisUrl,
+            footer_text: this.siteConfig.footerText,
+            updated_at: new Date().toISOString()
+          };
+          const { error } = await this.supabaseClient
+            .from('site_config')
+            .upsert(payload, { onConflict: 'id' });
+          if (error) throw error;
+        }
+        this.showToast('Konfigurasi situs berhasil disimpan.', 'success');
+      } catch (error) {
+        this.showToast('Gagal menyimpan konfigurasi: ' + error.message, 'error');
+      } finally {
+        this.isSavingSiteConfig = false;
+      }
+    },
+
+    openSiteConfig() {
+      if (!this.isAdmin) return;
+      this.closeReader();
+      this.currentView = 'config';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     },
 
     async fetchBooks() {

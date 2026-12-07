@@ -12,6 +12,6 @@ begin
     alter table public.books
       add constraint books_content_type_check
       check (content_type in ('Buku', 'Cerpen'));
-  end;
-end
+  end if;
+end;
 $$;
