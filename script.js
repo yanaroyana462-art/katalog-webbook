@@ -151,6 +151,7 @@ usersRoleFilter: 'Semua',
     editForm: {
       originalBook: null,
       category: '',
+      contentType: 'Buku',
       id: '',
       title: '',
       author: '',
@@ -183,6 +184,8 @@ usersRoleFilter: 'Semua',
     readingHistoryLoading: false,
     searchQuery: '',
     selectedCategory: 'Semua',
+    selectedContentType: 'Semua',
+    contentTypeOptions: ['Semua', 'Buku', 'Cerpen'],
     selectedAccess: 'Semua',
     selectedAuthor: 'Semua Penulis',
     accessOptions: ['Semua', 'Gratis', 'Semi Berbayar', 'Berbayar'],
@@ -208,7 +211,7 @@ usersRoleFilter: 'Semua',
    categories: ['Semua', 'Teknologi & AI', 'Komputer', 'Edukasi & Parenting', 'Bisnis & SOP', 'Agama & Pemikiran', 'Pengembangan Diri & Komunikasi', 'Fiksi & Sastra', 'Kesehatan & Gaya Hidup', 'Sejarah', 'Politik', 'Ekonomi'],
 
     init() {
-      ['searchQuery', 'selectedCategory', 'selectedAccess', 'selectedAuthor', 'scopeFilter', 'sortBy']
+      ['searchQuery', 'selectedCategory', 'selectedContentType', 'selectedAccess', 'selectedAuthor', 'scopeFilter', 'sortBy']
         .forEach(key => this.$watch(key, () => { this.currentPage = 1; }));
       // Setelah login, lanjutkan pembelian yang tertunda
       this.$watch('currentUser', (user) => {
@@ -304,6 +307,7 @@ usersRoleFilter: 'Semua',
               userId: item.user_id || null,
               title: item.title,
               category: item.category,
+              contentType: item.content_type === 'Cerpen' ? 'Cerpen' : 'Buku',
               author: item.author,
               authorBio: item.author_bio || null,
               authorPhoto: item.author_photo || null,
@@ -894,6 +898,7 @@ this.isUsersModalOpen = false;
      glossary: '',
      bibliography: '',
      category: 'Teknologi & AI',
+     contentType: 'Buku',
      accessType: 'Gratis',
      price: 0,
      isPrivate: 'false',
@@ -1019,6 +1024,7 @@ this.isUsersModalOpen = false;
        }
 
        const matchesCategory = this.selectedCategory === 'Semua' || book.category === this.selectedCategory;
+       const matchesContentType = this.selectedContentType === 'Semua' || (book.contentType || 'Buku') === this.selectedContentType;
        const matchesAccess = this.selectedAccess === 'Semua' || book.accessType === this.selectedAccess;
        const matchesAuthor = this.selectedAuthor === 'Semua Penulis' || book.author === this.selectedAuthor;
        
@@ -1027,7 +1033,7 @@ this.isUsersModalOpen = false;
                             book.title.toLowerCase().includes(q) || 
                             book.author.toLowerCase().includes(q);
 
-       return matchesCategory && matchesAccess && matchesAuthor && matchesQuery;
+       return matchesCategory && matchesContentType && matchesAccess && matchesAuthor && matchesQuery;
      }).sort((a, b) => {
        if (this.sortBy === 'title') return a.title.localeCompare(b.title);
        if (this.sortBy === 'author') return a.author.localeCompare(b.author);
@@ -1340,6 +1346,7 @@ async compressImage(file, maxWidth = 600, quality = 0.78) {
              author_photo: this.uploadForm.authorPhoto?.trim() || null,
              author_links: this.uploadForm.authorLinks || null,
              category: this.uploadForm.category,
+             content_type: this.uploadForm.contentType,
              access_type: calculatedAccess,
              price: calculatedAccess === 'Berbayar' ? Number(this.uploadForm.price) || 0 : 0,
              is_private: this.uploadForm.isPrivate === 'true',
@@ -1358,7 +1365,17 @@ async compressImage(file, maxWidth = 600, quality = 0.78) {
              .eq('id', targetId)
              .select('id');
 
-           if (updateErr) throw updateErr;
+             if (updateErr && (updateErr.message?.includes('content_type') || updateErr.details?.includes('content_type'))) {
+               delete updatePayload.content_type;
+               const retry = await this.supabaseClient
+                 .from('books')
+                 .update(updatePayload)
+                 .eq('id', targetId)
+                 .select('id');
+               if (retry.error) throw retry.error;
+             } else if (updateErr) {
+               throw updateErr;
+             }
            if (!updatedData || updatedData.length === 0) throw new Error('Pembaruan buku ditolak oleh izin database (RLS) atau buku tidak ditemukan.');
 
            const { data: oldChapterRows, error: oldChapterErr } = await this.supabaseClient
@@ -1411,6 +1428,8 @@ async compressImage(file, maxWidth = 600, quality = 0.78) {
          this.catalog[bookIdx].rightsType = this.uploadForm.rightsType;
          this.catalog[bookIdx].rightsConfirmedAt = new Date().toISOString();
          this.catalog[bookIdx].rightsConfirmedBy = this.currentUser?.id || null;
+         this.catalog[bookIdx].category = this.uploadForm.category;
+         this.catalog[bookIdx].contentType = this.uploadForm.contentType;
          this.catalog[bookIdx].chapters = formattedChapters;
          this.catalog[bookIdx].blurb = this.uploadForm.blurb.trim();
          this.catalog[bookIdx].price = Number(this.uploadForm.price) || 0;
@@ -1445,6 +1464,7 @@ async compressImage(file, maxWidth = 600, quality = 0.78) {
        authorPhoto: this.uploadForm.authorPhoto ? this.uploadForm.authorPhoto.trim() : null,
        authorLinks: this.uploadForm.authorLinks || null,
        category: this.uploadForm.category,
+       contentType: this.uploadForm.contentType,
        accessType: calculatedAccess,
        price: calculatedAccess === 'Berbayar' ? Number(this.uploadForm.price) || 0 : 0,
        createdAt: new Date().toISOString().split('T')[0],
@@ -1501,6 +1521,7 @@ async compressImage(file, maxWidth = 600, quality = 0.78) {
            author_photo: newBook.authorPhoto,
            author_links: newBook.authorLinks,
            category: newBook.category,
+           content_type: newBook.contentType,
            access_type: newBook.accessType,
            price: newBook.price,
            is_private: newBook.isPrivate,
@@ -1533,6 +1554,17 @@ async compressImage(file, maxWidth = 600, quality = 0.78) {
            data = retry.data;
            error = retry.error;
          }
+
+           if (error && (error.message?.includes('content_type') || error.details?.includes('content_type'))) {
+             delete bookPayload.content_type;
+             const retry = await this.supabaseClient
+               .from('books')
+               .insert([bookPayload])
+               .select('id')
+               .single();
+             data = retry.data;
+             error = retry.error;
+           }
 
          if (error) throw error;
          if (!data) throw new Error('Gagal menambahkan buku baru (RLS Supabase membatasi penambahan data).');
@@ -1587,6 +1619,8 @@ async compressImage(file, maxWidth = 600, quality = 0.78) {
      this.uploadForm.glossary = '';
      this.uploadForm.bibliography = '';
      this.uploadForm.blurb = '';
+     this.uploadForm.category = 'Teknologi & AI';
+     this.uploadForm.contentType = 'Buku';
      this.uploadForm.accessType = 'Gratis';
      this.uploadForm.price = 0;
      this.uploadForm.coverUrl = '';
@@ -1845,6 +1879,7 @@ async compressImage(file, maxWidth = 600, quality = 0.78) {
      this.editForm = {
        originalBook: book,
        category: book.category || 'Teknologi & AI',
+       contentType: book.contentType || 'Buku',
        id: book.id,
        title: book.title,
        author: book.author || '',
@@ -2032,6 +2067,7 @@ async compressImage(file, maxWidth = 600, quality = 0.78) {
        glossary: '',
        bibliography: '',
        category: b.category || 'Teknologi & AI',
+       contentType: b.contentType || 'Buku',
        accessType: b.accessType || 'Gratis',
        price: b.price || 0,
        isPrivate: b.isPrivate ? 'true' : 'false',
@@ -2139,6 +2175,8 @@ async compressImage(file, maxWidth = 600, quality = 0.78) {
          author_links: this.editForm.authorLinks || null,
          author_photo: uploadedPhotoUrl ? uploadedPhotoUrl.trim() : null,
          blurb: this.editForm.blurb.trim(),
+         content_type: this.editForm.contentType,
+         category: this.editForm.category,
          access_type: calculatedAccess,
          price: this.isAdmin
            ? (Number(this.editForm.price) || 0)
@@ -2175,6 +2213,15 @@ async compressImage(file, maxWidth = 600, quality = 0.78) {
              .select('id');
            error = retry.error;
          }
+          if (error && (error.message?.includes('content_type') || error.details?.includes('content_type'))) {
+            delete payload.content_type;
+            const retry = await this.supabaseClient
+              .from('books')
+              .update(payload)
+              .eq('id', this.editForm.id)
+              .select('id');
+            error = retry.error;
+          }
          if (error) throw error;
        }
 
@@ -2195,6 +2242,8 @@ async compressImage(file, maxWidth = 600, quality = 0.78) {
          authorPhoto: payload.author_photo,
          authorLinks: payload.author_links,
          blurb: payload.blurb,
+         category: payload.category,
+         contentType: payload.content_type || this.editForm.contentType,
          price: payload.price,
          accessType: payload.access_type,
          external_link: payload.external_link,
@@ -2275,6 +2324,7 @@ async compressImage(file, maxWidth = 600, quality = 0.78) {
      this.scopeFilter = 'all';
      this.searchQuery = '';
      this.selectedCategory = 'Semua';
+     this.selectedContentType = 'Semua';
      this.selectedAccess = 'Semua';
      this.selectedAuthor = 'Semua Penulis';
      this.sortBy = 'newest';
